@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assinaturas HOD</title>
+<meta name="claude:search" content="Painel de coleta de assinaturas de contratos pelo gov.br, com a lista de assinantes de cada contrato e o andamento de cada um. Cada assinante abre o seu link, baixa a versão atual, assina e envia de volta. Visual escuro em verde e limão, com cartões arredondados.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mesma identidade da página "Contratos HOD": verde-escuro, cards em pílula, limão só em destaque. */
+:root{color-scheme:dark;--bg:#16211B;--card:#22302A;--card2:#2E3F36;--lime:#DCFA6E;--mint:#CDE7D5;--sage:#8FB39C;--off:#EEF1E8;--line:#3B5045;--err:#F3A38F}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--off);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:300;letter-spacing:.02em;line-height:1.2;margin:0;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:clamp(20px,3vw,32px)}
+.hint{color:var(--sage);font-size:15px;margin:6px 0 0}
+.btn{font:600 15px Manrope,sans-serif;border-radius:999px;min-height:46px;padding:0 22px;cursor:pointer;background:var(--card2);color:var(--lime);border:1.5px solid var(--lime);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:hover:not(:disabled){background:#38503F}.btn:disabled{opacity:.5;cursor:progress}
+.btn.ghost{color:var(--mint);border-color:var(--line);background:transparent}.btn.ghost:hover{border-color:var(--sage)}
+.btn.sm{min-height:38px;padding:0 14px;font-size:13.5px}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+input,select{font:inherit;font-size:16px;color:var(--off);background:var(--card2);border:1.5px solid var(--line);border-radius:999px;padding:9px 18px;min-height:46px;width:100%}
+input::placeholder{color:#6F8A79}input:focus{outline:none;border-color:var(--lime)}
+label{display:block;font-size:13.5px;font-weight:600;color:var(--mint);padding:0 0 6px 14px}
+.status{font-size:14.5px;margin:10px 0 0;font-weight:600}.status:empty{display:none}.status.ok{color:var(--lime)}.status.err{color:var(--err)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 12px;border-radius:999px;font-size:13px;font-weight:600;border:1.5px solid var(--line);color:var(--sage);white-space:nowrap}
+.pill.ok{border-color:var(--lime);color:var(--lime)}.pill.vez{border-color:var(--mint);color:var(--mint)}
+.demo{background:#2B3A22;border:1px dashed var(--lime);color:var(--mint);border-radius:18px;padding:10px 18px;font-size:14px;margin:0 0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:clamp(24px,4vw,44px) 0 clamp(20px,3vw,30px)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--sage);font-weight:600;font-size:14px;margin-bottom:clamp(22px,3vw,34px)}
+.brand b{font:400 22px/1 Fraunces,Georgia,serif;color:var(--off);letter-spacing:.02em}
+.brand i{font-style:normal;width:10px;height:10px;border-radius:50%;background:var(--lime)}
+header h1{font-size:clamp(30px,4.2vw,46px);max-width:22ch}
+header h1 em{font-style:normal;color:var(--lime)}
+header p{color:var(--mint);max-width:64ch;margin:12px 0 0}
+</style>
+<div class="wrap">
+<header>
+  <div class="brand"><i></i><b>Home Office Digital</b><span>· Assinaturas</span></div>
+  <div id="h-painel">
+    <h1>Todos os contratos e <em>quem já assinou</em>, num lugar só</h1>
+    <p>Cada contrato tem a sua lista de assinantes. Cada pessoa recebe um link próprio, baixa a versão mais recente, assina no gov.br e envia de volta. O próximo assina por cima da versão que já tem as assinaturas anteriores.</p>
+  </div>
+  <div id="h-assinar" hidden>
+    <h1 id="a-titulo">Assinatura de contrato</h1>
+    <p id="a-sub"></p>
+    <p><button class="btn ghost sm" type="button" id="voltar" hidden>Voltar ao painel</button></p>
+  </div>
+</header>
+<p class="demo" id="demo" hidden>Modo demonstração: os dados abaixo são de exemplo e nada é salvo. Para usar de verdade, publique o servidor (Apps Script) e coloque a URL dele em <b>API_URL</b>, no código da página. Código do painel na demonstração: <b>DEMO</b>.</p>
+</div>
+
+<!-- ============ PAINEL (gestão) ============ -->
+<style>
+#painel{display:grid;gap:22px;padding-bottom:72px}
+.login{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;max-width:520px;margin-top:16px}
+.ctop{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:flex-start}
+.ctop h2{font-size:clamp(22px,2.6vw,28px)}
+.prog{display:flex;align-items:center;gap:14px;margin:18px 0 6px;color:var(--mint);font-size:14.5px}
+.bar{flex:1;height:10px;border-radius:999px;background:var(--card2);overflow:hidden}
+.bar span{display:block;height:100%;background:var(--lime);border-radius:999px}
+.who{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.who li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:22px;padding:12px 14px 12px 12px}
+.who .n{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);color:var(--sage);font-weight:700;font-size:14px}
+.who li.ok .n{border-color:var(--lime);color:var(--lime)}
+.who strong{display:block;font-weight:600;color:var(--off)}
+.who small{color:var(--sage);font-size:13.5px}
+.who .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+.linkbox{grid-column:1/-1;display:grid;gap:8px}
+.linkbox input{font-size:13.5px;min-height:40px}
+.cacts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+@media(max-width:640px){.who li{grid-template-columns:34px minmax(0,1fr)}.who .acts{grid-column:1/-1;justify-content:flex-start}.login{grid-template-columns:minmax(0,1fr)}}
+/* novo contrato */
+.novo h2{font-size:26px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.full{grid-column:1/-1}
+.srow{display:grid;grid-template-columns:28px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) 40px;gap:8px;align-items:center;margin-top:8px}
+.srow span{color:var(--sage);font-weight:700;text-align:center}
+.srow input{min-height:42px;font-size:15px;padding:8px 14px}
+.x{all:unset;cursor:pointer;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--sage);border:1.5px solid var(--line)}
+.x:hover{color:var(--err);border-color:var(--err)}.x:focus-visible{outline:2px solid var(--lime)}
+.filebox{display:flex;align-items:center;gap:12px;min-height:48px;padding:5px 18px 5px 5px;border:1.5px dashed var(--line);border-radius:999px;cursor:pointer;color:var(--mint);font-weight:400;font-size:15px}
+.filebox:hover,.filebox:focus-within{border-color:var(--lime)}
+.filebox input{position:absolute;width:1px;height:1px;opacity:0}
+.fb-btn{flex:none;border-radius:999px;background:var(--card2);color:var(--lime);border:1.5px solid var(--lime);padding:7px 16px;font-weight:600;font-size:14px}
+.fb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}.srow{grid-template-columns:24px minmax(0,1fr) 40px}.srow .p,.srow .e{grid-column:2/3}}
+</style>
+<main class="wrap" id="painel">
+  <section class="card" id="login">
+    <h2 style="font-size:26px">Entrar no painel</h2>
+    <p class="hint">Só quem gere os contratos tem o código do painel. Assinantes usam o link próprio que receberam.</p>
+    <div class="login">
+      <div><label for="adm">Código do painel</label><input id="adm" type="password" autocomplete="off"></div>
+      <button class="btn" type="button" id="entrar">Entrar</button>
+    </div>
+    <p class="status" id="login-st" role="status"></p>
+  </section>
+
+  <div id="lista" hidden style="display:grid;gap:22px"></div>
+
+  <section class="card novo" id="novo" hidden>
+    <div class="ctop"><div><h2>Novo contrato para assinatura</h2><p class="hint">Envie o PDF final, sem assinaturas, e liste quem assina. Cada pessoa ganha um link próprio.</p></div>
+      <button class="btn ghost sm" type="button" id="modelo">Preencher com a locação 2027</button></div>
+    <div class="grid2">
+      <div class="full"><label for="n-titulo">Nome do contrato</label><input id="n-titulo" placeholder="Ex.: Locação do imóvel da sede"></div>
+      <div class="full"><label for="n-pdf">PDF do contrato (versão final, sem assinaturas)</label>
+        <label class="filebox" for="n-pdf"><input id="n-pdf" type="file" accept="application/pdf,.pdf"><span class="fb-btn">Escolher arquivo</span><span class="fb-name" id="n-pdf-nome">Nenhum arquivo escolhido</span></label></div>
+    </div>
+    <h3 style="font-size:20px;margin:24px 0 2px">Assinantes, na ordem sugerida</h3>
+    <p class="hint">Nome completo como está no gov.br, papel no contrato e e-mail (opcional, para receber o contrato final).</p>
+    <div id="n-ass"></div>
+    <div class="cacts">
+      <button class="btn ghost sm" type="button" id="n-add">Adicionar assinante</button>
+    </div>
+    <div class="cacts"><button class="btn" type="button" id="n-criar">Criar contrato e gerar os links</button></div>
+    <p class="status" id="n-st" role="status"></p>
+  </section>
+</main>
+
+<!-- ============ ASSINANTE ============ -->
+<style>
+#assinar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:22px;align-items:start;padding-bottom:72px}
+.passo{display:grid;grid-template-columns:40px minmax(0,1fr);gap:16px;padding:20px 0;border-top:1px solid var(--line)}
+.passo:first-of-type{border-top:0;padding-top:4px}
+.passo .num{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--lime);color:var(--lime);font-weight:700}
+.passo h2{font-size:22px;margin-bottom:6px}
+.passo p{margin:0 0 10px;color:var(--mint)}
+.passo ol{margin:0 0 6px;padding-left:20px;color:var(--mint);display:grid;gap:6px}
+.passo b{color:var(--off);font-weight:600}
+.tip{color:var(--sage);font-size:14.5px}
+.feito{display:grid;gap:10px;text-align:left}
+.feito h2{font-size:28px;color:var(--lime)}
+@media(max-width:900px){#assinar{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap" id="assinar" hidden>
+  <section class="card" id="a-passos">
+    <div class="passo"><span class="num">1</span><div>
+      <h2>Baixe a versão atual</h2>
+      <p id="a-versao">Este arquivo já traz as assinaturas feitas até agora. Assine sempre a versão mais recente, baixada aqui na hora de assinar.</p>
+      <button class="btn" type="button" id="a-baixar">Baixar contrato para assinar</button>
+      <p class="status" id="a-baixar-st" role="status"></p>
+    </div></div>
+    <div class="passo"><span class="num">2</span><div>
+      <h2>Assine no gov.br</h2>
+      <ol>
+        <li>No app gov.br, toque em <b>Assinar documentos digitalmente</b>. No computador, entre em assinador.iti.br.</li>
+        <li>Toque em <b>Escolher arquivo</b> e selecione o PDF baixado no passo 1.</li>
+        <li>Posicione a sua assinatura <b>na última página, perto do seu nome</b>, e confirme com o código que o gov.br pedir.</li>
+        <li>Na etapa <b>Baixar arquivo</b>, salve o PDF assinado.</li>
+      </ol>
+      <p class="tip">Precisa de conta gov.br prata ou ouro. Não edite o PDF depois de assinado: qualquer alteração invalida as assinaturas.</p>
+    </div></div>
+    <div class="passo"><span class="num">3</span><div>
+      <h2>Envie o arquivo assinado</h2>
+      <label class="filebox" for="a-file"><input id="a-file" type="file" accept="application/pdf,.pdf"><span class="fb-btn">Escolher arquivo</span><span class="fb-name" id="a-file-nome">Nenhum arquivo escolhido</span></label>
+      <div class="cacts" style="margin-top:12px"><button class="btn" type="button" id="a-enviar">Enviar contrato assinado</button></div>
+      <p class="status" id="a-st" role="status"></p>
+    </div></div>
+  </section>
+  <section class="card feito" id="a-feito" hidden>
+    <h2>Sua assinatura está registrada</h2>
+    <p class="hint" id="a-feito-txt"></p>
+    <div><button class="btn ghost" type="button" id="a-baixar2">Baixar a versão mais recente</button></div>
+  </section>
+  <aside class="card">
+    <h2 style="font-size:22px">Andamento</h2>
+    <p class="hint" id="a-prog"></p>
+    <ul class="who" id="a-who"></ul>
+  </aside>
+</main>
+
+<script>
+{
+/* ================= CONFIGURAÇÃO =================
+   URL do App da Web do Google Apps Script (termina em /exec).
+   Vazio = modo demonstração, com dados de exemplo e nada salvo. */
+const API_URL = "";
+/* ================================================ */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DEMO = !API_URL;
+const dataBR = iso => new Date(iso).toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"});
+const toB64 = buf => { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w]+/g,"_").replace(/^_|_$/g,"").slice(0,50);
+const st = (id, msg, cls) => { const e = $(id); e.className = "status" + (cls ? " " + cls : ""); e.textContent = msg || ""; };
+
+/* --- acesso: ?c=<contrato>&t=<token> abre a tela do assinante; sem isso, o painel --- */
+const qs = new URLSearchParams(location.search);
+let C = qs.get("c"), T = qs.get("t");
+let ADM = null;
+
+/* --- servidor (Apps Script) ou demonstração --- */
+async function api(q){
+  if (DEMO) return demo(q);
+  const r = await fetch(API_URL, {method: "POST", body: JSON.stringify(q)});
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.erro || "erro desconhecido");
+  return j;
+}
+
+/* Dados de exemplo da demonstração: o contrato de locação, com 2 de 6 assinaturas. */
+const DB = {contratos: [{
+  id: "locacao-sede-2027", titulo: "Locação do imóvel da sede (Rua Farmacêutico Mário de Azevedo, 340)", criado: "2026-12-17T15:00:00-03:00", versao: 2,
+  assinantes: [
+    {id:"s1", nome:"Ana Carolina de Abreu Pinto", papel:"Locadora", email:"", assinado:"2026-12-18T09:12:00-03:00"},
+    {id:"s2", nome:"Rafaela de Abreu Pinto", papel:"Locadora", email:"", assinado:"2026-12-18T14:40:00-03:00"},
+    {id:"s3", nome:"Luccas de Abreu Pinto", papel:"Locador", email:"", assinado:null},
+    {id:"s4", nome:"Felipe Moreira Marques", papel:"Locatária (HOD)", email:"", assinado:null},
+    {id:"s5", nome:"Testemunha 1", papel:"Testemunha", email:"", assinado:null},
+    {id:"s6", nome:"Testemunha 2", papel:"Testemunha", email:"", assinado:null}]
+}]};
+const tok = (c, s) => (c + s).split("").reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36).toUpperCase().padStart(7, "0").slice(0, 7) + "DEMO";
+function demo(q){
+  return new Promise((res, rej) => setTimeout(() => {
+    const achar = id => DB.contratos.find(c => c.id === id);
+    const quem = (c, t) => c && c.assinantes.find(s => tok(c.id, s.id) === t);
+    if (q.acao === "painel"){
+      if (q.admin !== "DEMO") return rej(new Error("Código do painel incorreto"));
+      return res({ok: true, contratos: DB.contratos.map(c => ({...c, assinantes: c.assinantes.map(s => ({...s, token: tok(c.id, s.id)}))}))});
+    }
+    if (q.acao === "criar"){
+      if (q.admin !== "DEMO") return rej(new Error("Código do painel incorreto"));
+      const id = slug(q.titulo).toLowerCase().replace(/_/g, "-") + "-" + Date.now().toString(36).slice(-4);
+      DB.contratos.unshift({id, titulo: q.titulo, criado: new Date().toISOString(), versao: 0,
+        assinantes: q.assinantes.map((s, i) => ({id: "s" + (i + 1), ...s, assinado: null}))});
+      return res({ok: true, id});
+    }
+    if (q.acao === "baixar" && q.admin) return rej(new Error(q.admin === "DEMO" ? "Na demonstração não há arquivo para baixar." : "Código do painel incorreto"));
+    const c = achar(q.contrato), s = quem(c, q.token);
+    if (!s) return rej(new Error("Link inválido. Confira o link que você recebeu."));
+    if (q.acao === "status") return res({ok: true, contrato: pub(c), eu: s.id});
+    if (q.acao === "baixar") return rej(new Error("Na demonstração não há arquivo para baixar."));
+    if (q.acao === "enviar"){ s.assinado = new Date().toISOString(); c.versao++; return res({ok: true, contrato: pub(c), protocolo: "DEMO-" + c.versao}); }
+    rej(new Error("ação desconhecida"));
+  }, 350));
+}
+const pub = c => ({id: c.id, titulo: c.titulo, versao: c.versao, assinantes: c.assinantes.map(({id, nome, papel, assinado}) => ({id, nome, papel, assinado}))});
+
+/* --- download (recurso do Claude quando a página roda dentro dele) --- */
+let dlP = null;
+function getDownloads(){
+  if (dlP) return dlP;
+  if (!(window.claude && typeof window.claude.use === "function")) return Promise.resolve(null);
+  return dlP = Promise.resolve(window.claude.use("downloads")).catch(() => null);
+}
+async function salvar(nome, b64){
+  const blob = new Blob([fromB64(b64)], {type: "application/pdf"});
+  const dl = await getDownloads();
+  if (dl) return dl.save({filename: nome, data: blob});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+async function baixar(contrato, token, stId, admin){
+  st(stId, "Preparando o arquivo…");
+  try { const j = await api(admin ? {acao: "baixar", contrato, admin} : {acao: "baixar", contrato, token}); await salvar(j.nome, j.arquivo); st(stId, "Arquivo baixado: " + j.nome, "ok"); }
+  catch (e){ st(stId, e.code === "declined" ? "Download cancelado." : "Não foi possível baixar: " + e.message, "err"); }
+}
+
+/* --- lista de assinantes (usada no painel e na tela do assinante) --- */
+function itens(c, eu, admin){
+  const prox = c.assinantes.find(s => !s.assinado);
+  return c.assinantes.map((s, i) => {
+    const pill = s.assinado ? `<span class="pill ok">Assinou em ${esc(dataBR(s.assinado))}</span>`
+      : s.id === eu ? `<span class="pill vez">Falta você</span>`
+      : s === prox ? `<span class="pill vez">Próximo da fila</span>` : `<span class="pill">Pendente</span>`;
+    const acts = admin && !s.assinado ? `<button class="btn ghost sm" type="button" data-link="${esc(c.id)}|${esc(s.id)}">Link</button><button class="btn ghost sm" type="button" data-msg="${esc(c.id)}|${esc(s.id)}">Mensagem</button><button class="btn ghost sm" type="button" data-ver="${esc(c.id)}|${esc(s.id)}">Ver tela</button>` : "";
+    return `<li class="${s.assinado ? "ok" : ""}" id="li-${esc(c.id)}-${esc(s.id)}"><span class="n">${s.assinado ? "✓" : i + 1}</span><div><strong>${esc(s.nome)}${s.id === eu ? " (você)" : ""}</strong><small>${esc(s.papel)}</small></div><div class="acts">${pill}${acts}</div></li>`;
+  }).join("");
+}
+const feitos = c => c.assinantes.filter(s => s.assinado).length;
+
+/* ================= PAINEL ================= */
+let CONTRATOS = [];
+async function entrar(){
+  const code = $("adm").value.trim(); if (!code) return st("login-st", "Digite o código do painel.", "err");
+  $("entrar").disabled = true; st("login-st", "Entrando…");
+  try { const j = await api({acao: "painel", admin: code}); ADM = code; CONTRATOS = j.contratos;
+    $("login").hidden = true; $("lista").hidden = false; $("novo").hidden = false; desenhaLista(); }
+  catch (e){ st("login-st", e.message, "err"); }
+  finally { $("entrar").disabled = false; }
+}
+$("entrar").addEventListener("click", entrar);
+$("adm").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); entrar(); } });
+
+function desenhaLista(){
+  $("lista").innerHTML = CONTRATOS.length ? CONTRATOS.map(c => {
+    const n = feitos(c), t = c.assinantes.length, pct = Math.round(n / t * 100);
+    return `<section class="card"><div class="ctop"><div><h2>${esc(c.titulo)}</h2><p class="hint">${n === t ? "Todas as assinaturas concluídas" : `Faltam ${t - n} de ${t} assinaturas`} · versão ${c.versao} do arquivo</p></div>
+      <span class="pill ${n === t ? "ok" : ""}">${n === t ? "Concluído" : "Em assinatura"}</span></div>
+      <div class="prog"><div class="bar"><span style="width:${pct}%"></span></div><b>${n} de ${t}</b></div>
+      <ul class="who">${itens(c, null, true)}</ul>
+      <div class="cacts"><button class="btn ghost sm" type="button" data-baixar="${esc(c.id)}">Baixar versão atual</button><button class="btn ghost sm" type="button" data-todos="${esc(c.id)}">Copiar todos os links</button></div>
+      <p class="status" id="st-${esc(c.id)}" role="status"></p></section>`;
+  }).join("") : `<section class="card"><p class="hint">Nenhum contrato ainda. Crie o primeiro abaixo.</p></section>`;
+}
+const linkDe = (c, s) => `${location.origin}${location.pathname}?c=${encodeURIComponent(c.id)}&t=${encodeURIComponent(s.token)}`;
+const msgDe = (c, s) => `Olá, ${s.nome.split(" ")[0]}! Segue o link para você assinar o contrato "${c.titulo}" como ${s.papel}, pelo gov.br: ${linkDe(c, s)}\nNo link você baixa a versão atual, assina pelo app gov.br e envia de volta por lá mesmo.`;
+async function copiar(texto, li){
+  try { await navigator.clipboard.writeText(texto); return true; }
+  catch { // a janela do Claude pode bloquear a área de transferência: mostra o texto para copiar à mão
+    li.querySelector(".linkbox")?.remove();
+    li.insertAdjacentHTML("beforeend", `<div class="linkbox"><input readonly aria-label="Texto para copiar" value="${esc(texto)}"></div>`);
+    const i = li.querySelector(".linkbox input"); i.focus(); i.select(); return false;
+  }
+}
+$("lista").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.link || b.dataset.msg){
+    const [cid, sid] = (b.dataset.link || b.dataset.msg).split("|");
+    const c = CONTRATOS.find(x => x.id === cid), s = c.assinantes.find(x => x.id === sid);
+    const ok = await copiar(b.dataset.link ? linkDe(c, s) : msgDe(c, s), $(`li-${cid}-${sid}`));
+    st("st-" + cid, ok ? (b.dataset.link ? `Link de ${s.nome} copiado.` : `Mensagem para ${s.nome} copiada. Cole no WhatsApp ou no e-mail.`) : "Copie o texto destacado.", "ok");
+  }
+  if (b.dataset.todos){
+    const c = CONTRATOS.find(x => x.id === b.dataset.todos);
+    const txt = c.assinantes.filter(s => !s.assinado).map(s => `${s.nome} (${s.papel}): ${linkDe(c, s)}`).join("\n");
+    const ok = await copiar(txt || "Todos já assinaram.", b.closest("section"));
+    st("st-" + c.id, ok ? "Links dos pendentes copiados." : "Copie o texto destacado.", "ok");
+  }
+  if (b.dataset.baixar){
+    const c = CONTRATOS.find(x => x.id === b.dataset.baixar);
+    b.disabled = true; await baixar(c.id, null, "st-" + c.id, ADM); b.disabled = false;
+  }
+  if (b.dataset.ver){ // abre a tela que o assinante vê, sem sair do painel
+    const [cid, sid] = b.dataset.ver.split("|");
+    const c = CONTRATOS.find(x => x.id === cid); C = cid; T = c.assinantes.find(x => x.id === sid).token;
+    $("voltar").hidden = false; abrirAssinante(); window.scrollTo(0, 0);
+  }
+});
+
+/* --- novo contrato --- */
+const linhaAss = (s = {}) => `<div class="srow"><span></span><input class="nm" aria-label="Nome completo" placeholder="Nome completo" value="${esc(s.nome || "")}"><input class="p" aria-label="Papel" placeholder="Papel (ex.: Locador)" value="${esc(s.papel || "")}"><input class="e" type="email" aria-label="E-mail" placeholder="E-mail (opcional)" value="${esc(s.email || "")}"><button class="x" type="button" aria-label="Remover assinante">✕</button></div>`;
+const numera = () => [...$("n-ass").children].forEach((r, i) => r.querySelector("span").textContent = i + 1);
+function addLinha(s){ $("n-ass").insertAdjacentHTML("beforeend", linhaAss(s)); numera(); }
+addLinha(); addLinha();
+$("n-add").addEventListener("click", () => { addLinha(); $("n-ass").lastElementChild.querySelector("input").focus(); });
+$("n-ass").addEventListener("click", e => { if (e.target.closest(".x")){ e.target.closest(".srow").remove(); numera(); } });
+$("n-pdf").addEventListener("change", e => $("n-pdf-nome").textContent = e.target.files[0]?.name || "Nenhum arquivo escolhido");
+$("modelo").addEventListener("click", () => {
+  $("n-titulo").value = "Locação do imóvel da sede (Rua Farmacêutico Mário de Azevedo, 340)";
+  $("n-ass").innerHTML = "";
+  [["Ana Carolina de Abreu Pinto","Locadora"],["Rafaela de Abreu Pinto","Locadora"],["Luccas de Abreu Pinto","Locador"],
+   ["Felipe Moreira Marques","Locatária (HOD)"],["","Testemunha 1"],["","Testemunha 2"]].forEach(([nome, papel]) => addLinha({nome, papel}));
+  st("n-st", "Modelo preenchido. Informe os nomes das testemunhas e escolha o PDF.", "ok");
+});
+$("n-criar").addEventListener("click", async () => {
+  const titulo = $("n-titulo").value.trim(), f = $("n-pdf").files[0];
+  const assinantes = [...$("n-ass").children].map(r => ({nome: r.querySelector(".nm").value.trim().replace(/\s+/g, " "), papel: r.querySelector(".p").value.trim(), email: r.querySelector(".e").value.trim().toLowerCase()})).filter(s => s.nome || s.papel || s.email);
+  if (!titulo) return st("n-st", "Dê um nome ao contrato.", "err");
+  if (!DEMO && !f) return st("n-st", "Escolha o PDF do contrato.", "err");
+  if (assinantes.length < 2) return st("n-st", "Liste pelo menos dois assinantes.", "err");
+  const ruim = assinantes.find(s => !s.nome || s.nome.split(" ").length < 2 || !s.papel);
+  if (ruim) return st("n-st", "Cada assinante precisa de nome completo e papel.", "err");
+  if (assinantes.some(s => s.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.email))) return st("n-st", "Há um e-mail inválido.", "err");
+  let arquivo = null;
+  if (f){
+    if (f.size > 15 * 1024 * 1024) return st("n-st", "O PDF passa de 15 MB.", "err");
+    const buf = await f.arrayBuffer();
+    if (!new TextDecoder("latin1").decode(buf.slice(0, 5)).startsWith("%PDF-")) return st("n-st", "O arquivo não é um PDF.", "err");
+    arquivo = toB64(buf);
+  }
+  $("n-criar").disabled = true; st("n-st", "Criando contrato…");
+  try {
+    await api({acao: "criar", admin: ADM, titulo, assinantes, arquivo});
+    const j = await api({acao: "painel", admin: ADM}); CONTRATOS = j.contratos; desenhaLista();
+    $("n-titulo").value = ""; $("n-pdf").value = ""; $("n-pdf-nome").textContent = "Nenhum arquivo escolhido"; $("n-ass").innerHTML = ""; addLinha(); addLinha();
+    st("n-st", "Contrato criado. Os links de cada assinante estão no cartão acima.", "ok");
+    window.scrollTo({top: 0, behavior: "smooth"});
+  } catch (e){ st("n-st", "Não foi possível criar: " + e.message, "err"); }
+  finally { $("n-criar").disabled = false; }
+});
+
+/* ================= ASSINANTE ================= */
+let CA = null, EU = null;
+function desenhaAssinante(){
+  const n = feitos(CA), t = CA.assinantes.length, me = CA.assinantes.find(s => s.id === EU);
+  $("a-titulo").textContent = CA.titulo;
+  $("a-sub").textContent = `Você assina como ${me.papel}: ${me.nome}. Já foram ${n} de ${t} assinaturas.`;
+  $("a-prog").textContent = n === t ? "Todas as assinaturas foram feitas." : `${n} de ${t} assinaturas feitas.`;
+  $("a-who").innerHTML = itens(CA, EU, false);
+  $("a-passos").hidden = !!me.assinado; $("a-feito").hidden = !me.assinado;
+  if (me.assinado) $("a-feito-txt").textContent = n === t
+    ? "Todos assinaram. O contrato final, com todas as assinaturas, já pode ser baixado."
+    : `Você assinou em ${dataBR(me.assinado)}. Agora faltam ${t - n} assinatura${t - n > 1 ? "s" : ""}; quem gere o contrato acompanha e envia o link para os próximos.`;
+}
+async function abrirAssinante(){
+  $("painel").hidden = true; $("assinar").hidden = false; $("h-painel").hidden = true; $("h-assinar").hidden = false;
+  try { const j = await api({acao: "status", contrato: C, token: T}); CA = j.contrato; EU = j.eu; desenhaAssinante(); }
+  catch (e){ $("a-titulo").textContent = "Não foi possível abrir o contrato"; $("a-sub").textContent = e instanceof TypeError ? "Verifique a internet e recarregue a página." : e.message; $("assinar").hidden = true; }
+}
+$("a-baixar").addEventListener("click", async e => { e.target.disabled = true; await baixar(C, T, "a-baixar-st"); e.target.disabled = false; });
+$("a-baixar2").addEventListener("click", async e => { e.target.disabled = true; await baixar(C, T, "a-st"); e.target.disabled = false; $("a-st").hidden = false; });
+$("a-file").addEventListener("change", e => $("a-file-nome").textContent = e.target.files[0]?.name || "Nenhum arquivo escolhido");
+$("a-enviar").addEventListener("click", async () => {
+  const f = $("a-file").files[0];
+  if (!f) return st("a-st", "Escolha o PDF assinado no gov.br.", "err");
+  if (f.size > 15 * 1024 * 1024) return st("a-st", "O arquivo passa de 15 MB.", "err");
+  const buf = await f.arrayBuffer(), txt = new TextDecoder("latin1").decode(buf);
+  if (!txt.startsWith("%PDF-")) return st("a-st", "O arquivo não é um PDF.", "err");
+  const assin = (txt.match(/\/ByteRange/g) || []).length;
+  if (!assin) return st("a-st", "Este PDF ainda não tem assinatura digital. Assine no gov.br (passo 2) e envie o arquivo baixado no final.", "err");
+  if (assin <= feitos(CA)) return st("a-st", "Este arquivo não traz a sua assinatura somada às anteriores. Baixe a versão atual no passo 1, assine e envie de novo.", "err");
+  $("a-enviar").disabled = true; st("a-st", "Enviando…");
+  try { const j = await api({acao: "enviar", contrato: C, token: T, arquivo: toB64(buf)}); CA = j.contrato; desenhaAssinante();
+    st("a-st", `Recebido! Protocolo ${j.protocolo}.`, "ok"); window.scrollTo({top: 0, behavior: "smooth"}); }
+  catch (e){ st("a-st", e instanceof TypeError ? "Não foi possível conectar. Verifique a internet e tente de novo." : e.message, "err"); }
+  finally { $("a-enviar").disabled = false; }
+});
+
+$("voltar").addEventListener("click", async () => {
+  $("painel").hidden = false; $("assinar").hidden = true; $("h-painel").hidden = false; $("h-assinar").hidden = true; $("voltar").hidden = true;
+  st("a-st", ""); st("a-baixar-st", "");
+  try { CONTRATOS = (await api({acao: "painel", admin: ADM})).contratos; desenhaLista(); } catch(e){}
+});
+
+/* --- início --- */
+$("demo").hidden = !DEMO;
+setTimeout(getDownloads, 0);
+if (C && T) abrirAssinante();
+}
+</script>
+</body>
+</html>
